@@ -47,8 +47,8 @@ def health():
 
 @app.post("/docentes")
 def crear_docente(data: dict):
-    nombre = to_upper(data.get("nombre_completo"))
-    pin = str(data.get("pin_acceso", "")).strip()
+    nombre = to_upper(data.get("nombre_completo") or data.get("NOMBRE"))
+    pin = str(data.get("pin_acceso") or data.get("PIN") or "").strip()
     if not nombre or not pin:
         raise HTTPException(status_code=400, detail="NOMBRE Y PIN REQUERIDOS")
 
