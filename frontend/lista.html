@@ -25,6 +25,7 @@
     .ok{display:block;background:rgba(34,197,94,.16);color:#86efac;border:1px solid var(--ok)}
     .err{display:block;background:rgba(239,68,68,.16);color:#fca5a5;border:1px solid var(--err)}
     .item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--bdr);margin-top:8px;font-size:.84rem}
+    .item-meta{display:flex;align-items:center;gap:10px}
     .btn-del{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid var(--err);border-radius:8px;padding:6px 10px;font-weight:800;font-size:.75rem;cursor:pointer;white-space:nowrap}
     .btn-del:hover{background:var(--err);color:#fff}
     @media(max-width:560px){.row2{grid-template-columns:1fr}}
@@ -44,8 +45,8 @@
     <div id="v-cursos">
       <div class="card">
         <strong style="color:var(--pri)">DOCENTE</strong>
-        <label>NOMBRE COMPLETO</label><input id="docNom" placeholder="EJ. RUTH ALARCON" />
-        <label>PIN</label><input id="docPin" placeholder="EJ. 2027" />
+        <label>NOMBRE COMPLETO</label><input id="docNom" placeholder="EJ. RUTH ALARCON" autocomplete="off" />
+        <label>PIN</label><input id="docPin" placeholder="EJ. 2027" autocomplete="off" />
         <button class="btn" onclick="saveDoc()">GUARDAR DOCENTE</button>
         <div id="mDoc" class="msg"></div>
         <div id="listDoc"></div>
@@ -55,10 +56,10 @@
         <strong style="color:var(--pri)">CURSO Y PARALELO</strong>
         <label>DOCENTE</label><select id="curDoc"></select>
         <div class="row2">
-          <div><label>CURSO / PARALELO</label><input id="curPar" placeholder="EJ. 4A, 4B, 6A" /></div>
-          <div><label>MATERIA</label><input id="curMat" placeholder="EJ. RELIGION" /></div>
+          <div><label>CURSO / PARALELO</label><input id="curPar" placeholder="EJ. 4A, 4B, 6A" autocomplete="off" /></div>
+          <div><label>MATERIA</label><input id="curMat" placeholder="EJ. RELIGION" autocomplete="off" /></div>
         </div>
-        <label>HORA CIERRE</label><input id="curHora" type="time" step="1" value="14:00:00" />
+        <label>HORA CIERRE</label><input id="curHora" type="time" step="1" value="14:00:00" autocomplete="off" />
         <button class="btn" onclick="saveCur()">GUARDAR CURSO</button>
         <div id="mCur" class="msg"></div>
       </div>
@@ -75,11 +76,11 @@
         <label>CURSO / PARALELO</label><select id="estCur" onchange="paintEst()"></select>
         <div class="row2">
           <div><label>NRO. LISTA</label><input id="estNro" type="number" value="1" /></div>
-          <div><label>NOMBRES</label><input id="estNom" placeholder="EJ. FERNANDO" /></div>
+          <div><label>NOMBRES</label><input id="estNom" placeholder="EJ. FERNANDO" autocomplete="off" /></div>
         </div>
         <div class="row2">
-          <div><label>APELLIDO PATERNO</label><input id="estPat" placeholder="EJ. ALANOCA" /></div>
-          <div><label>APELLIDO MATERNO</label><input id="estMat" placeholder="EJ. FERNANDEZ" /></div>
+          <div><label>APELLIDO PATERNO</label><input id="estPat" placeholder="EJ. ALANOCA" autocomplete="off" /></div>
+          <div><label>APELLIDO MATERNO</label><input id="estMat" placeholder="EJ. FERNANDEZ" autocomplete="off" /></div>
         </div>
         <button class="btn" onclick="saveEst()">GUARDAR ESTUDIANTE</button>
         <div id="mEst" class="msg"></div>
@@ -99,11 +100,39 @@
     document.querySelectorAll('input[type="text"]').forEach(i=>i.addEventListener('input',()=>i.value=i.value.toUpperCase()));
 
     function normHora(v){
-      const s=(v||"").trim();
-      if(!s) return "14:00:00";
-      if(/^\d{2}:\d{2}$/.test(s)) return `${s}:00`;
-      if(/^\d{2}:\d{2}:\d{2}$/.test(s)) return s;
-      return "14:00:00";
+      const m=String(v||"").trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+      if(!m) return "14:00:00";
+      const hh=String(Math.min(23,Number(m[1]))).padStart(2,"0");
+      const mm=String(Math.min(59,Number(m[2]))).padStart(2,"0");
+      const ss=String(Math.min(59,Number(m[3]||0))).padStart(2,"0");
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function splitCurso(nombreMateria){
+      const parts=String(nombreMateria||"").split(" - ");
+      if(parts.length>1) return {paralelo:parts[0].trim(),nombre_materia:parts.slice(1).join(" - ").trim()};
+      return {paralelo:"",nombre_materia:String(nombreMateria||"").trim()};
+    }
+
+    async function syncCursos(){
+      try{
+        const r=await fetch(`${API}/materias`);
+        if(!r.ok) return;
+        const rows=await r.json();
+        if(!Array.isArray(rows)) return;
+        st.cursos=rows.map(row=>{
+          const sp=splitCurso(row.nombre_materia);
+          return {
+            id_materia:row.id_materia,
+            paralelo:sp.paralelo,
+            nombre_materia:sp.nombre_materia,
+            id_docente:row.id_docente,
+            hora_cierre:normHora(row.hora_cierre)
+          };
+        });
+        save();
+        paint();
+      }catch(_){}
     }
 
     function tab(w){
@@ -121,14 +150,27 @@
         : "<small style='color:var(--mut)'>SIN DOCENTES REGISTRADOS.</small>";
       const prev=estCur.value;
       estCur.innerHTML=st.cursos.map(c=>`<option value="${c.id_materia}">${labelCur(c)}</option>`).join("");
-      if(prev) estCur.value=prev;
-      listCur.innerHTML=st.cursos.map(c=>`<div class="item"><b>${labelCur(c)}</b><span>CIERRE ${c.hora_cierre}</span></div>`).join("");
+      if(prev && st.cursos.some(c=>String(c.id_materia)===String(prev))) estCur.value=prev;
+      listCur.innerHTML=st.cursos.length
+        ? st.cursos.map(c=>`<div class="item"><b>${labelCur(c)}</b><div class="item-meta"><span>CIERRE ${c.hora_cierre}</span><button class="btn-del" onclick="delCur(${c.id_materia})">ELIMINAR</button></div></div>`).join("")
+        : "<small style='color:var(--mut)'>SIN CURSOS REGISTRADOS.</small>";
       paintEst();
     }
     function paintEst(){
       const id=Number(estCur.value);
       const rows=st.estudiantes.filter(e=>Number(e.id_materia)===id).sort((a,b)=>a.nro_lista-b.nro_lista);
       listEst.innerHTML=rows.length?rows.map(e=>`<div class="item"><span>${e.nro_lista}. ${e.ap_paterno} ${e.ap_materno||""} ${e.nombres}</span><button class="btn-del" onclick="delEst(${e.id_estudiante})">ELIMINAR</button></div>`).join(""):"<small style='color:var(--mut)'>SIN ALUMNOS EN ESTE CURSO.</small>";
+    }
+
+    async function delCur(id_materia){
+      const cur=st.cursos.find(c=>Number(c.id_materia)===Number(id_materia));
+      const nombre=cur?labelCur(cur):"ESTE CURSO";
+      if(!confirm(`¿ELIMINAR ${nombre}?`)) return;
+      const r=await fetch(`${API}/materias/${id_materia}`,{method:"DELETE"});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok && r.status!==404) return msg("mCur",d.detail||"NO SE PUDO ELIMINAR",false);
+      st.cursos=st.cursos.filter(x=>Number(x.id_materia)!==Number(id_materia));
+      save(); paint(); msg("mCur","CURSO ELIMINADO",true);
     }
 
     async function delDoc(id_docente){
@@ -182,6 +224,7 @@
       msg("mEst","ESTUDIANTE GUARDADO",true);
     }
     paint();
+    syncCursos();
   </script>
 </body>
 </html>
