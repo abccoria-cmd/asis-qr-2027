@@ -41,12 +41,20 @@
       msg.className="msg "+(ok?"ok":"err");
       msg.innerHTML=`<span class="msg-nombre">${nombre}</span><span class="msg-estado">${estado}</span>`;
     };
+    const pad=(n)=>String(n).padStart(2,"0");
     async function toggle(){
       if(on){await qr.stop();on=false;btn.classList.remove("stop");btn.textContent="📷 CÁMARA";return;}
       qr=qr||new Html5Qrcode("reader");
       await qr.start({facingMode:"environment"},{fps:10,qrbox:240},async txt=>{
         const now=Date.now(); if(txt===last&&now-t0<3500) return; last=txt; t0=now;
-        const r=await fetch(`${API}/asistencia/escanear`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codigo_qr:txt.trim().toUpperCase()})});
+        const dNow=new Date();
+        const fecha_local=`${dNow.getFullYear()}-${pad(dNow.getMonth()+1)}-${pad(dNow.getDate())}`;
+        const hora_local=`${pad(dNow.getHours())}:${pad(dNow.getMinutes())}:${pad(dNow.getSeconds())}`;
+        const r=await fetch(`${API}/asistencia/escanear`,{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({codigo_qr:txt.trim().toUpperCase(),fecha_local,hora_local})
+        });
         const d=await r.json();
         if(!r.ok) return show("QR NO VÁLIDO",d.detail||"INTENTA DE NUEVO",false);
         show(`${d.estudiante.ap_paterno} ${d.estudiante.nombres}`,`✔ ${d.asistencia.estado}`,true);
