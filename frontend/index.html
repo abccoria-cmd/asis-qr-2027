@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASIS QR 2027</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      text-transform: uppercase;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      letter-spacing: 1px;
+    }
+
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #0b1220;
+      border: 1px solid var(--border);
+    }
+
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.err { color: var(--err); border-color: var(--err); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card h2 {
+      margin: 0 0 6px 0;
+      font-size: 1rem;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      text-transform: uppercase;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    button {
+      width: 100%;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    button:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+    }
+
+    .btn-secondary:hover { background: #475569; }
+
+    .output {
+      margin-top: 6px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 44px;
+      text-transform: none;
+      color: #e2e8f0;
+    }
+
+    .qr-box {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 180px;
+    }
+
+    .qr-box img {
+      max-width: 180px;
+      height: auto;
+    }
+
+    @media print {
+      body { background: #ffffff; color: #000000; }
+      .card, header { border-color: #000000; background: #ffffff; color: #000000; }
+      button { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ASIS QR 2027</h1>
+        <small style="color: var(--muted); text-transform: none;">API: https://asis-qr-2027.onrender.com</small>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <span id="healthBadge" class="badge">VERIFICANDO...</span>
+        <button class="btn-secondary" style="width:auto; padding:8px 14px;" onclick="checkHealth()">PROBAR CONEXIÓN</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- 1. DOCENTES -->
+      <section class="card">
+        <h2>1. REGISTRAR DOCENTE</h2>
+        <div>
+          <label for="docNombre">NOMBRE COMPLETO</label>
+          <input id="docNombre" type="text" placeholder="EJ. JUAN PEREZ" />
+        </div>
+        <div>
+          <label for="docPin">PIN DE ACCESO</label>
+          <input id="docPin" type="text" placeholder="EJ. 1234" />
+        </div>
+        <button onclick="crearDocente()">GUARDAR DOCENTE</button>
+        <div id="outDocente" class="output">ESPERANDO...</div>
+      </section>
+
+      <!-- 2. MATERIAS -->
+      <section class="card">
+        <h2>2. REGISTRAR MATERIA</h2>
+        <div>
+          <label for="matNombre">NOMBRE DE LA MATERIA</label>
+          <input id="matNombre" type="text" placeholder="EJ. PROGRAMACION I" />
+        </div>
+        <div>
+          <label for="matDocente">ID DOCENTE</label>
+          <input id="matDocente" type="number" placeholder="EJ. 1" />
+        </div>
+        <div>
+          <label for="matHora">HORA CIERRE (HH:MM:SS)</label>
+          <input id="matHora" type="text" value="14:00:00" />
+        </div>
+        <button onclick="crearMateria()">GUARDAR MATERIA</button>
+        <div id="outMateria" class="output">ESPERANDO...</div>
+      </section>
+
+      <!-- 3. ESTUDIANTES -->
+      <section class="card">
+        <h2>3. REGISTRAR ESTUDIANTE</h2>
+        <div>
+          <label for="estMateria">ID MATERIA</label>
+          <input id="estMateria" type="number" placeholder="EJ. 1" />
+        </div>
+        <div>
+          <label for="estLista">NRO. LISTA</label>
+          <input id="estLista" type="number" placeholder="EJ. 1" />
+        </div>
+        <div>
+          <label for="estPat">APELLIDO PATERNO</label>
+          <input id="estPat" type="text" placeholder="EJ. MAMANI" />
+        </div>
+        <div>
+          <label for="estMat">APELLIDO MATERNO (OPCIONAL)</label>
+          <input id="estMat" type="text" placeholder="EJ. QUISPE" />
+        </div>
+        <div>
+          <label for="estNom">NOMBRES</label>
+          <input id="estNom" type="text" placeholder="EJ. ANA MARIA" />
+        </div>
+        <button onclick="crearEstudiante()">GUARDAR ESTUDIANTE</button>
+        <div id="outEstudiante" class="output">ESPERANDO...</div>
+      </section>
+
+      <!-- 4. VER QR -->
+      <section class="card">
+        <h2>4. GENERAR / VER QR</h2>
+        <div>
+          <label for="qrId">ID ESTUDIANTE</label>
+          <input id="qrId" type="number" placeholder="EJ. 1" />
+        </div>
+        <button onclick="verQR()">MOSTRAR QR</button>
+        <div class="qr-box">
+          <img id="qrImg" alt="QR ESTUDIANTE" style="display:none;" />
+          <span id="qrPlaceholder" style="color:#475569; font-size:0.8rem;">SIN QR CARGADO</span>
+        </div>
+      </section>
+
+      <!-- 5. ESCANEAR QR -->
+      <section class="card">
+        <h2>5. REGISTRAR ASISTENCIA (QR)</h2>
+        <div>
+          <label for="scanCodigo">CODIGO QR</label>
+          <input id="scanCodigo" type="text" placeholder="QR2027-..." />
+        </div>
+        <button onclick="escanearQR()">MARCAR ASISTENCIA</button>
+        <div id="outScan" class="output">ESPERANDO...</div>
+      </section>
+
+      <!-- 6. CORREGIR ASISTENCIA -->
+      <section class="card">
+        <h2>6. CORREGIR ASISTENCIA</h2>
+        <div>
+          <label for="corId">ID ASISTENCIA</label>
+          <input id="corId" type="number" placeholder="EJ. 1" />
+        </div>
+        <div>
+          <label for="corEstado">ESTADO</label>
+          <select id="corEstado">
+            <option value="ASISTIO">ASISTIO</option>
+            <option value="PERMISO">PERMISO</option>
+            <option value="FALTA">FALTA</option>
+          </select>
+        </div>
+        <div>
+          <label for="corObs">OBSERVACION</label>
+          <input id="corObs" type="text" placeholder="EJ. JUSTIFICATIVO MEDICO" />
+        </div>
+        <button onclick="corregirAsistencia()">ACTUALIZAR ESTADO</button>
+        <div id="outCorregir" class="output">ESPERANDO...</div>
+      </section>
+
+      <!-- 7. CERRAR DIA -->
+      <section class="card">
+        <h2>7. CERRAR DIA</h2>
+        <div>
+          <label for="cieMateria">ID MATERIA</label>
+          <input id="cieMateria" type="number" placeholder="EJ. 1" />
+        </div>
+        <div>
+          <label for="cieDia">FECHA (YYYY-MM-DD, OPCIONAL)</label>
+          <input id="cieDia" type="text" placeholder="VACIO = HOY" />
+        </div>
+        <button onclick="cerrarDia()">CERRAR DIA</button>
+        <div id="outCerrar" class="output">ESPERANDO...</div>
+      </section>
+
+      <!-- 8. REPORTE PDF -->
+      <section class="card">
+        <h2>8. REPORTE DIARIO PDF</h2>
+        <div>
+          <label for="pdfMateria">ID MATERIA</label>
+          <input id="pdfMateria" type="number" placeholder="EJ. 1" />
+        </div>
+        <div>
+          <label for="pdfDia">FECHA (YYYY-MM-DD, OPCIONAL)</label>
+          <input id="pdfDia" type="text" placeholder="VACIO = HOY" />
+        </div>
+        <button onclick="descargarPDF()">DESCARGAR PDF</button>
+        <div id="outPdf" class="output">SE ABRIRA EN UNA NUEVA PESTAÑA</div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://asis-qr-2027.onrender.com";
+
+    // Conversión automática a mayúsculas en todos los inputs de texto
+    document.querySelectorAll('input[type="text"]').forEach(el => {
+      el.addEventListener('input', () => {
+        el.value = el.value.toUpperCase();
+      });
+    });
+
+    function showOutput(id, data, isError = false) {
+      const box = document.getElementById(id);
+      box.style.color = isError ? "#fca5a5" : "#86efac";
+      box.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    }
+
+    async function checkHealth() {
+      const badge = document.getElementById("healthBadge");
+      badge.className = "badge";
+      badge.textContent = "VERIFICANDO...";
+      try {
+        const res = await fetch(`${API_URL}/health`);
+        const json = await res.json();
+        if (res.ok && json.db === 1) {
+          badge.className = "badge ok";
+          badge.textContent = "ONLINE • DB OK";
+        } else {
+          badge.className = "badge err";
+          badge.textContent = "ERROR DB";
+        }
+      } catch (e) {
+        badge.className = "badge err";
+        badge.textContent = "SIN CONEXION";
+      }
+    }
+
+    async function crearDocente() {
+      const payload = {
+        nombre_completo: document.getElementById("docNombre").value.trim(),
+        pin_acceso: document.getElementById("docPin").value.trim()
+      };
+      try {
+        const res = await fetch(`${API_URL}/docentes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showOutput("outDocente", data, !res.ok);
+        if (res.ok && data.id_docente) {
+          document.getElementById("matDocente").value = data.id_docente;
+        }
+      } catch (e) {
+        showOutput("outDocente", String(e), true);
+      }
+    }
+
+    async function crearMateria() {
+      const payload = {
+        nombre_materia: document.getElementById("matNombre").value.trim(),
+        id_docente: Number(document.getElementById("matDocente").value),
+        hora_cierre: document.getElementById("matHora").value.trim() || "14:00:00"
+      };
+      try {
+        const res = await fetch(`${API_URL}/materias`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showOutput("outMateria", data, !res.ok);
+        if (res.ok && data.id_materia) {
+          document.getElementById("estMateria").value = data.id_materia;
+          document.getElementById("cieMateria").value = data.id_materia;
+          document.getElementById("pdfMateria").value = data.id_materia;
+        }
+      } catch (e) {
+        showOutput("outMateria", String(e), true);
+      }
+    }
+
+    async function crearEstudiante() {
+      const payload = {
+        id_materia: Number(document.getElementById("estMateria").value),
+        nro_lista: Number(document.getElementById("estLista").value),
+        ap_paterno: document.getElementById("estPat").value.trim(),
+        ap_materno: document.getElementById("estMat").value.trim(),
+        nombres: document.getElementById("estNom").value.trim()
+      };
+      try {
+        const res = await fetch(`${API_URL}/estudiantes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showOutput("outEstudiante", data, !res.ok);
+        if (res.ok && data.id_estudiante) {
+          document.getElementById("qrId").value = data.id_estudiante;
+          if (data.codigo_qr) {
+            document.getElementById("scanCodigo").value = data.codigo_qr;
+          }
+          verQR();
+        }
+      } catch (e) {
+        showOutput("outEstudiante", String(e), true);
+      }
+    }
+
+    function verQR() {
+      const id = document.getElementById("qrId").value.trim();
+      if (!id) return;
+      const img = document.getElementById("qrImg");
+      const ph = document.getElementById("qrPlaceholder");
+      img.src = `${API_URL}/estudiantes/${id}/qr.png?t=${Date.now()}`;
+      img.style.display = "block";
+      ph.style.display = "none";
+    }
+
+    async function escanearQR() {
+      const payload = {
+        codigo_qr: document.getElementById("scanCodigo").value.trim()
+      };
+      try {
+        const res = await fetch(`${API_URL}/asistencia/escanear`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showOutput("outScan", data, !res.ok);
+        if (res.ok && data.asistencia && data.asistencia.id_asistencia) {
+          document.getElementById("corId").value = data.asistencia.id_asistencia;
+        }
+      } catch (e) {
+        showOutput("outScan", String(e), true);
+      }
+    }
+
+    async function corregirAsistencia() {
+      const payload = {
+        id_asistencia: Number(document.getElementById("corId").value),
+        estado: document.getElementById("corEstado").value,
+        observacion: document.getElementById("corObs").value.trim()
+      };
+      try {
+        const res = await fetch(`${API_URL}/asistencia/corregir`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showOutput("outCorregir", data, !res.ok);
+      } catch (e) {
+        showOutput("outCorregir", String(e), true);
+      }
+    }
+
+    async function cerrarDia() {
+      const diaVal = document.getElementById("cieDia").value.trim();
+      const payload = {
+        id_materia: Number(document.getElementById("cieMateria").value)
+      };
+      if (diaVal) payload.dia = diaVal;
+      try {
+        const res = await fetch(`${API_URL}/asistencia/cerrar-dia`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showOutput("outCerrar", data, !res.ok);
+      } catch (e) {
+        showOutput("outCerrar", String(e), true);
+      }
+    }
+
+    function descargarPDF() {
+      const idMateria = document.getElementById("pdfMateria").value.trim();
+      if (!idMateria) {
+        showOutput("outPdf", "INGRESA UN ID MATERIA", true);
+        return;
+      }
+      const diaVal = document.getElementById("pdfDia").value.trim();
+      let url = `${API_URL}/reportes/diario.pdf?id_materia=${encodeURIComponent(idMateria)}`;
+      if (diaVal) url += `&dia=${encodeURIComponent(diaVal)}`;
+      window.open(url, "_blank");
+      showOutput("outPdf", `ABRIENDO: ${url}`, false);
+    }
+
+    checkHealth();
+  </script>
+</body>
+</html>
