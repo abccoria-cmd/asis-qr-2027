@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LISTA — ASIS QR 2027</title>
+  <style>
+    :root{--bg:#0f172a;--card:#1e293b;--card2:#0b1220;--txt:#f8fafc;--mut:#94a3b8;--pri:#38bdf8;--pri2:#0284c7;--ok:#22c55e;--err:#ef4444;--bdr:#334155}
+    *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+    body{margin:0;background:var(--bg);color:var(--txt);text-transform:uppercase}
+    .wrap{max-width:760px;margin:0 auto;padding:18px}
+    .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+    .back{background:var(--card);color:#fff;border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:800;font-size:.82rem}
+    h1{margin:0;font-size:1.15rem;color:var(--pri)}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+    .tab{padding:12px;border-radius:12px;border:1px solid var(--bdr);background:var(--card);color:var(--mut);font-weight:800;cursor:pointer}
+    .tab.on{background:var(--pri);color:#0f172a;border-color:var(--pri)}
+    .card{background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:18px;margin-bottom:14px}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;font-size:.72rem;color:var(--mut);font-weight:700;margin:10px 0 5px}
+    input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--bdr);background:var(--card2);color:#fff;font-size:.95rem;text-transform:uppercase}
+    .btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--pri);color:#0f172a;font-weight:900;font-size:.92rem;cursor:pointer}
+    .btn:hover{background:var(--pri2);color:#fff}
+    .msg{margin-top:10px;padding:10px;border-radius:10px;font-size:.82rem;font-weight:700;display:none;text-align:center}
+    .ok{display:block;background:rgba(34,197,94,.16);color:#86efac;border:1px solid var(--ok)}
+    .err{display:block;background:rgba(239,68,68,.16);color:#fca5a5;border:1px solid var(--err)}
+    .item{display:flex;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--bdr);margin-top:8px;font-size:.84rem}
+    @media(max-width:560px){.row2{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <a class="back" href="index.html">← MENÚ</a>
+      <h1>LISTA</h1>
+    </div>
+    <div class="tabs">
+      <button id="t1" class="tab on" onclick="tab('cursos')">DOCENTE Y CURSOS</button>
+      <button id="t2" class="tab" onclick="tab('est')">ESTUDIANTES</button>
+    </div>
+
+    <div id="v-cursos">
+      <div class="card">
+        <strong style="color:var(--pri)">DOCENTE</strong>
+        <label>NOMBRE COMPLETO</label><input id="docNom" placeholder="EJ. RUTH ALARCON" />
+        <label>PIN</label><input id="docPin" placeholder="EJ. 2027" />
+        <button class="btn" onclick="saveDoc()">GUARDAR DOCENTE</button>
+        <div id="mDoc" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <strong style="color:var(--pri)">CURSO Y PARALELO</strong>
+        <label>DOCENTE</label><select id="curDoc"></select>
+        <div class="row2">
+          <div><label>CURSO / PARALELO</label><input id="curPar" placeholder="EJ. 4A, 4B, 6A" /></div>
+          <div><label>MATERIA</label><input id="curMat" placeholder="EJ. RELIGION" /></div>
+        </div>
+        <label>HORA CIERRE</label><input id="curHora" value="14:00:00" />
+        <button class="btn" onclick="saveCur()">GUARDAR CURSO</button>
+        <div id="mCur" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <strong style="color:var(--pri)">MIS CURSOS</strong>
+        <div id="listCur"></div>
+      </div>
+    </div>
+
+    <div id="v-est" style="display:none">
+      <div class="card">
+        <strong style="color:var(--pri)">REGISTRAR ESTUDIANTE</strong>
+        <label>CURSO / PARALELO</label><select id="estCur" onchange="paintEst()"></select>
+        <div class="row2">
+          <div><label>NRO. LISTA</label><input id="estNro" type="number" value="1" /></div>
+          <div><label>NOMBRES</label><input id="estNom" placeholder="EJ. FERNANDO" /></div>
+        </div>
+        <div class="row2">
+          <div><label>APELLIDO PATERNO</label><input id="estPat" placeholder="EJ. ALANOCA" /></div>
+          <div><label>APELLIDO MATERNO</label><input id="estMat" placeholder="EJ. FERNANDEZ" /></div>
+        </div>
+        <button class="btn" onclick="saveEst()">GUARDAR ESTUDIANTE</button>
+        <div id="mEst" class="msg"></div>
+      </div>
+      <div class="card">
+        <strong style="color:var(--pri)">LISTA DEL CURSO</strong>
+        <div id="listEst"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API="https://asis-qr-2027.onrender.com", KEY="asis_qr_2027_cache_v1";
+    const st = JSON.parse(localStorage.getItem(KEY)||'{"docentes":[{"id_docente":1,"nombre_completo":"RUTH ALARCON"}],"cursos":[{"id_materia":1,"paralelo":"4A","nombre_materia":"RELIGION ETICA Y MORAL","id_docente":1,"hora_cierre":"14:00:00"}],"estudiantes":[]}');
+    const save=()=>localStorage.setItem(KEY,JSON.stringify(st));
+    const msg=(id,t,ok)=>{const el=document.getElementById(id);el.className="msg "+(ok?"ok":"err");el.textContent=t;};
+    document.querySelectorAll('input[type="text"]').forEach(i=>i.addEventListener('input',()=>i.value=i.value.toUpperCase()));
+
+    function tab(w){
+      t1.classList.toggle("on",w==="cursos"); t2.classList.toggle("on",w==="est");
+      document.getElementById("v-cursos").style.display=w==="cursos"?"block":"none";
+      document.getElementById("v-est").style.display=w==="est"?"block":"none";
+      paint();
+    }
+    const labelCur=c=> c.paralelo ? `${c.paralelo} — ${c.nombre_materia}` : c.nombre_materia;
+
+    function paint(){
+      curDoc.innerHTML=st.docentes.map(d=>`<option value="${d.id_docente}">${d.nombre_completo}</option>`).join("");
+      const prev=estCur.value;
+      estCur.innerHTML=st.cursos.map(c=>`<option value="${c.id_materia}">${labelCur(c)}</option>`).join("");
+      if(prev) estCur.value=prev;
+      listCur.innerHTML=st.cursos.map(c=>`<div class="item"><b>${labelCur(c)}</b><span>CIERRE ${c.hora_cierre}</span></div>`).join("");
+      paintEst();
+    }
+    function paintEst(){
+      const id=Number(estCur.value);
+      const rows=st.estudiantes.filter(e=>Number(e.id_materia)===id).sort((a,b)=>a.nro_lista-b.nro_lista);
+      listEst.innerHTML=rows.length?rows.map(e=>`<div class="item"><span>${e.nro_lista}. ${e.ap_paterno} ${e.ap_materno||""} ${e.nombres}</span></div>`).join(""):"<small style='color:var(--mut)'>SIN ALUMNOS EN ESTE CURSO.</small>";
+    }
+
+    async function saveDoc(){
+      const nombre_completo=docNom.value.trim(), pin_acceso=docPin.value.trim();
+      if(!nombre_completo||!pin_acceso) return msg("mDoc","COMPLETA NOMBRE Y PIN",false);
+      const r=await fetch(`${API}/docentes`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre_completo,pin_acceso})});
+      const d=await r.json(); if(!r.ok) return msg("mDoc",d.detail||"ERROR",false);
+      st.docentes.push({id_docente:d.id_docente,nombre_completo:d.nombre_completo}); save(); paint();
+      docNom.value=""; docPin.value=""; msg("mDoc","DOCENTE GUARDADO",true);
+    }
+
+    async function saveCur(){
+      const paralelo=curPar.value.trim(), mat=curMat.value.trim(), id_docente=Number(curDoc.value), hora_cierre=curHora.value.trim()||"14:00:00";
+      if(!mat) return msg("mCur","ESCRIBE LA MATERIA",false);
+      const nombre_materia = paralelo ? `${paralelo} - ${mat}` : mat;
+      const r=await fetch(`${API}/materias`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre_materia,id_docente,hora_cierre})});
+      const d=await r.json(); if(!r.ok) return msg("mCur",d.detail||"ERROR",false);
+      st.cursos.push({id_materia:d.id_materia,paralelo,nombre_materia:mat,id_docente,hora_cierre}); save(); paint();
+      curMat.value=""; msg("mCur",`CURSO ${paralelo||""} GUARDADO`,true);
+    }
+
+    async function saveEst(){
+      const id_materia=Number(estCur.value), nro_lista=Number(estNro.value), ap_paterno=estPat.value.trim(), ap_materno=estMat.value.trim(), nombres=estNom.value.trim();
+      if(!id_materia||!nro_lista||!ap_paterno||!nombres) return msg("mEst","COMPLETA LOS DATOS",false);
+      const r=await fetch(`${API}/estudiantes`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id_materia,nro_lista,ap_paterno,ap_materno,nombres})});
+      const d=await r.json(); if(!r.ok) return msg("mEst",d.detail||"ERROR",false);
+      st.estudiantes.push({id_estudiante:d.id_estudiante,id_materia,nro_lista,ap_paterno,ap_materno,nombres,codigo_qr:d.codigo_qr});
+      save(); paintEst(); estNro.value=nro_lista+1; estPat.value=""; estMat.value=""; estNom.value="";
+      msg("mEst","ESTUDIANTE GUARDADO",true);
+    }
+    paint();
+  </script>
+</body>
+</html>
