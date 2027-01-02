@@ -136,6 +136,26 @@ def crear_estudiante(data: dict):
     return estudiante
 
 
+@app.delete("/estudiantes/{id_estudiante}")
+def eliminar_estudiante(id_estudiante: int):
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE estudiante
+                SET activo = FALSE
+                WHERE id_estudiante = %s AND activo = TRUE
+                RETURNING id_estudiante, activo
+                """,
+                (id_estudiante,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="ESTUDIANTE NO ENCONTRADO")
+        conn.commit()
+    return {"eliminado": True, "id_estudiante": row["id_estudiante"]}
+
+
 @app.get("/estudiantes/{id_estudiante}/qr.png")
 def qr_estudiante(id_estudiante: int):
     with get_conn() as conn:
