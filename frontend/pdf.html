@@ -5,78 +5,187 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PDF — ASIS QR 2027</title>
   <style>
-    :root{--bg:#0f172a;--card:#1e293b;--card2:#0b1220;--txt:#f8fafc;--mut:#94a3b8;--pri:#38bdf8;--bdr:#334155}
+    :root{--bg:#0f172a;--card:#1e293b;--card2:#0b1220;--txt:#f8fafc;--mut:#94a3b8;--pri:#38bdf8;--pri2:#0284c7;--ok:#22c55e;--warn:#f59e0b;--bdr:#334155}
     *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
-    body{margin:0;background:var(--bg);color:var(--txt);text-transform:uppercase}
+    body{margin:0;background:var(--bg);color:var(--txt);text-transform:uppercase;min-height:100vh}
     .wrap{max-width:640px;margin:0 auto;padding:18px}
     .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
     .back{background:var(--card);color:#fff;border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:800;font-size:.82rem}
     h1{margin:0;font-size:1.15rem;color:var(--pri)}
     .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-    .tab{padding:12px;border-radius:12px;border:1px solid var(--bdr);background:var(--card);color:var(--mut);font-weight:800;cursor:pointer}
+    .tab{padding:13px;border-radius:12px;border:1px solid var(--bdr);background:var(--card);color:var(--mut);font-weight:900;cursor:pointer;font-size:.9rem}
     .tab.on{background:var(--pri);color:#0f172a;border-color:var(--pri)}
     .card{background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:18px}
-    label{display:block;font-size:.72rem;color:var(--mut);font-weight:700;margin:10px 0 5px}
+    label{display:block;font-size:.72rem;color:var(--mut);font-weight:700;margin:12px 0 5px}
     input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--bdr);background:var(--card2);color:#fff;font-size:.95rem;text-transform:uppercase}
-    .btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--pri);color:#0f172a;font-weight:900;cursor:pointer}
-    .note{margin-top:10px;font-size:.78rem;color:#fcd34d;text-align:center}
+    .btn{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--pri);color:#0f172a;font-weight:900;font-size:.95rem;cursor:pointer}
+    .btn:hover{background:var(--pri2);color:#fff}
+    .note{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:.8rem;font-weight:700;text-align:center;display:none}
+    .note.warn{display:block;background:rgba(245,158,11,.16);color:#fcd34d;border:1px solid var(--warn)}
+    .note.ok{display:block;background:rgba(34,197,94,.16);color:#86efac;border:1px solid var(--ok)}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(max-width:520px){.row2{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="bar"><a class="back" href="index.html">← MENÚ</a><h1>PDF</h1></div>
+    <div class="bar">
+      <a class="back" href="index.html">← MENÚ</a>
+      <h1>PDF</h1>
+    </div>
+
     <div class="tabs">
-      <button id="tc" class="tab on" onclick="mode('curso')">CURSO</button>
-      <button id="te" class="tab" onclick="mode('est')">ESTUDIANTE</button>
+      <button id="tc" type="button" class="tab on" onclick="mode('curso')">CURSO</button>
+      <button id="te" type="button" class="tab" onclick="mode('est')">ESTUDIANTE</button>
     </div>
 
     <div id="p-curso" class="card">
-      <label>CURSO / PARALELO</label><select id="cur"></select>
-      <label>VER POR</label>
+      <label for="cur">CURSO / PARALELO</label>
+      <select id="cur"></select>
+
+      <label for="tipo">VER POR</label>
       <select id="tipo" onchange="toggleFecha()">
         <option value="dia">DÍA</option>
         <option value="mes">MES</option>
       </select>
-      <div id="wDia"><label>FECHA</label><input id="fDia" type="date" /></div>
-      <div id="wMes" style="display:none"><label>MES</label><input id="fMes" type="month" /></div>
-      <button class="btn" onclick="goCurso()">DESCARGAR PDF</button>
+
+      <div id="wDia">
+        <label for="fDia">FECHA</label>
+        <input id="fDia" type="date" />
+      </div>
+
+      <div id="wMes" style="display:none">
+        <label for="fMes">MES</label>
+        <input id="fMes" type="month" />
+      </div>
+
+      <button type="button" class="btn" onclick="goCurso()">DESCARGAR PDF</button>
       <div id="nCurso" class="note"></div>
     </div>
 
     <div id="p-est" class="card" style="display:none">
-      <label>NOMBRE DEL ESTUDIANTE</label><input id="nom" placeholder="EJ. ALANOCA FERNANDO" />
-      <label>DESDE</label><input id="desde" type="date" />
-      <label>HASTA</label><input id="hasta" type="date" />
-      <button class="btn" onclick="goEst()">DESCARGAR PDF</button>
+      <label for="nom">NOMBRE DEL ESTUDIANTE</label>
+      <input id="nom" type="text" placeholder="EJ. ALANOCA FERNANDO" />
+
+      <div class="row2">
+        <div>
+          <label for="desde">DESDE</label>
+          <input id="desde" type="date" />
+        </div>
+        <div>
+          <label for="hasta">HASTA</label>
+          <input id="hasta" type="date" />
+        </div>
+      </div>
+
+      <button type="button" class="btn" onclick="goEst()">DESCARGAR PDF</button>
       <div id="nEst" class="note"></div>
     </div>
   </div>
-  <script>
-    const API="https://asis-qr-2027.onrender.com", KEY="asis_qr_2027_cache_v1";
-    const st=JSON.parse(localStorage.getItem(KEY)||'{"cursos":[]}');
-    cur.innerHTML=st.cursos.map(c=>`<option value="${c.id_materia}">${c.paralelo?c.paralelo+" — "+c.nombre_materia:c.nombre_materia}</option>`).join("");
-    const hoy=new Date().toISOString().split("T")[0];
-    fDia.value=desde.value=hasta.value=hoy; fMes.value=hoy.slice(0,7);
 
-    function mode(m){
-      tc.classList.toggle("on",m==="curso"); te.classList.toggle("on",m==="est");
-      p-curso.style.display=m==="curso"?"block":"none"; p-est.style.display=m==="est"?"block":"none";
+  <script>
+    const API = "https://asis-qr-2027.onrender.com";
+    const KEY = "asis_qr_2027_cache_v1";
+
+    const selCur = document.getElementById("cur");
+    const selTipo = document.getElementById("tipo");
+    const wDia = document.getElementById("wDia");
+    const wMes = document.getElementById("wMes");
+    const fDia = document.getElementById("fDia");
+    const fMes = document.getElementById("fMes");
+    const nCurso = document.getElementById("nCurso");
+    const pCurso = document.getElementById("p-curso");
+    const pEst = document.getElementById("p-est");
+    const tc = document.getElementById("tc");
+    const te = document.getElementById("te");
+    const nom = document.getElementById("nom");
+    const desde = document.getElementById("desde");
+    const hasta = document.getElementById("hasta");
+    const nEst = document.getElementById("nEst");
+
+    nom.addEventListener("input", () => { nom.value = nom.value.toUpperCase(); });
+
+    function setNote(el, text, type) {
+      el.className = "note " + type;
+      el.textContent = text;
     }
-    function toggleFecha(){
-      wDia.style.display=tipo.value==="dia"?"block":"none";
-      wMes.style.display=tipo.value==="mes"?"block":"none";
+
+    function mode(m) {
+      const esCurso = m === "curso";
+      tc.classList.toggle("on", esCurso);
+      te.classList.toggle("on", !esCurso);
+      pCurso.style.display = esCurso ? "block" : "none";
+      pEst.style.display = esCurso ? "none" : "block";
     }
-    function goCurso(){
-      if(tipo.value==="dia"){
-        window.open(`${API}/reportes/diario.pdf?id_materia=${cur.value}&dia=${fDia.value}`,"_blank");
-        nCurso.textContent="";
+
+    function toggleFecha() {
+      const esDia = selTipo.value === "dia";
+      wDia.style.display = esDia ? "block" : "none";
+      wMes.style.display = esDia ? "none" : "block";
+    }
+
+    function renderCursos(cursos) {
+      if (!Array.isArray(cursos) || !cursos.length) {
+        selCur.innerHTML = `<option value="1">1 — CURSO PREDETERMINADO</option>`;
+        return;
+      }
+      selCur.innerHTML = cursos.map(c => {
+        const id = c.id_materia ?? c.id ?? 1;
+        const txt = c.paralelo ? `${c.paralelo} — ${c.nombre_materia}` : (c.nombre_materia || `CURSO ${id}`);
+        return `<option value="${id}">${txt}</option>`;
+      }).join("");
+    }
+
+    async function cargarCursos() {
+      let cursos = [];
+      try {
+        const st = JSON.parse(localStorage.getItem(KEY) || "{}");
+        if (Array.isArray(st.cursos) && st.cursos.length) {
+          cursos = st.cursos;
+        }
+      } catch (e) {}
+
+      renderCursos(cursos);
+
+      try {
+        const r = await fetch(`${API}/materias`);
+        if (r.ok) {
+          const data = await r.json();
+          if (Array.isArray(data) && data.length) {
+            renderCursos(data);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function goCurso() {
+      const idMateria = selCur.value || "1";
+      if (selTipo.value === "dia") {
+        const fecha = fDia.value;
+        const url = fecha
+          ? `${API}/reportes/diario.pdf?id_materia=${encodeURIComponent(idMateria)}&dia=${encodeURIComponent(fecha)}`
+          : `${API}/reportes/diario.pdf?id_materia=${encodeURIComponent(idMateria)}`;
+        window.open(url, "_blank");
+        setNote(nCurso, "ABRIENDO PDF DEL DÍA...", "ok");
       } else {
-        nCurso.textContent="EL PDF POR MES REQUIERE AGREGAR EL ENDPOINT EN BACKEND.";
+        setNote(nCurso, "EL REPORTE POR MES AÚN NO ESTÁ HABILITADO EN EL SERVIDOR.", "warn");
       }
     }
-    function goEst(){
-      nEst.textContent="EL PDF POR ESTUDIANTE Y RANGO REQUIERE AGREGAR EL ENDPOINT EN BACKEND.";
+
+    function goEst() {
+      const nombre = nom.value.trim();
+      if (!nombre) {
+        setNote(nEst, "ESCRIBE EL NOMBRE DEL ESTUDIANTE.", "warn");
+        return;
+      }
+      setNote(nEst, "EL REPORTE POR ESTUDIANTE Y RANGO AÚN NO ESTÁ HABILITADO EN EL SERVIDOR.", "warn");
     }
+
+    const hoy = new Date().toISOString().split("T")[0];
+    fDia.value = desde.value = hasta.value = hoy;
+    fMes.value = hoy.slice(0, 7);
+
+    cargarCursos();
   </script>
 </body>
 </html>
