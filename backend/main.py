@@ -1,8 +1,9 @@
 import os
 import secrets
-from datetime import date, datetime
+from datetime import date, datetime, time
 from io import BytesIO
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 import psycopg
 from psycopg.rows import dict_row
@@ -160,9 +161,23 @@ def escanear_qr(data: dict):
     if not codigo_qr:
         raise HTTPException(status_code=400, detail="CODIGO_QR REQUERIDO")
 
-    ahora = datetime.now()
-    hoy = ahora.date()
-    hora_actual = ahora.time().replace(microsecond=0)
+    ahora_bo = datetime.now(ZoneInfo("America/La_Paz"))
+    fecha_str = str(data.get("fecha_local") or "").strip()
+    hora_str = str(data.get("hora_local") or "").strip()
+
+    try:
+        hoy = date.fromisoformat(fecha_str) if fecha_str else ahora_bo.date()
+    except ValueError:
+        hoy = ahora_bo.date()
+
+    try:
+        hora_actual = (
+            time.fromisoformat(hora_str[:8]).replace(microsecond=0)
+            if hora_str
+            else ahora_bo.time().replace(microsecond=0)
+        )
+    except ValueError:
+        hora_actual = ahora_bo.time().replace(microsecond=0)
 
     with get_conn() as conn:
         with conn.cursor() as cur:
