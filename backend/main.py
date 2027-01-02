@@ -1,6 +1,6 @@
 import os
 import secrets
-from datetime import date, datetime, time
+from datetime import date, datetime
 from io import BytesIO
 from typing import Optional
 
@@ -221,6 +221,95 @@ def asistencia_diaria(id_materia: int = Query(...), dia: Optional[str] = Query(N
             filas = cur.fetchall()
 
     for f in filas:
+        if f["hora"] is not None:
+            f["hora"] = str(f["hora"])[:8]
+    return filas
+
+
+@app.get("/asistencia/mensual")
+def asistencia_mensual(id_materia: int = Query(...), mes: str = Query(...)):
+    try:
+        anio, m = map(int, mes.split("-"))
+        inicio = date(anio, m, 1)
+        fin = date(anio + 1, 1, 1) if m == 12 else date(anio, m + 1, 1)
+    except Exception:
+        raise HTTPException(status_code=400, detail="FORMATO DE MES INVALIDO (YYYY-MM)")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    e.id_estudiante,
+                    e.nro_lista,
+                    e.ap_paterno,
+                    e.ap_materno,
+                    e.nombres,
+                    COUNT(*) FILTER (WHERE a.estado = 'ASISTIO') AS asistio,
+                    COUNT(*) FILTER (WHERE a.estado = 'PERMISO') AS permiso,
+                    COUNT(*) FILTER (WHERE a.estado = 'FALTA') AS falta
+                FROM estudiante e
+                LEFT JOIN asistencia a
+                  ON a.id_estudiante = e.id_estudiante
+                 AND a.id_materia = e.id_materia
+                 AND a.dia >= %s
+                 AND a.dia < %s
+                WHERE e.id_materia = %s AND e.activo = TRUE
+                GROUP BY e.id_estudiante, e.nro_lista, e.ap_paterno, e.ap_materno, e.nombres
+                ORDER BY e.nro_lista ASC
+                """,
+                (inicio, fin, id_materia),
+            )
+            return cur.fetchall()
+
+
+@app.get("/asistencia/estudiante")
+def asistencia_estudiante(
+    nombre: str = Query(...),
+    desde: Optional[str] = Query(None),
+    hasta: Optional[str] = Query(None),
+    id_materia: Optional[int] = Query(None),
+):
+    patron = f"%{to_upper(nombre)}%"
+    sql = """
+        SELECT
+            a.dia,
+            a.hora,
+            COALESCE(a.estado, 'FALTA') AS estado,
+            e.id_estudiante,
+            e.nro_lista,
+            e.ap_paterno,
+            e.ap_materno,
+            e.nombres,
+            m.nombre_materia
+        FROM estudiante e
+        JOIN materia m ON m.id_materia = e.id_materia
+        LEFT JOIN asistencia a ON a.id_estudiante = e.id_estudiante
+        WHERE e.activo = TRUE
+          AND UPPER(CONCAT_WS(' ', e.ap_paterno, e.ap_materno, e.nombres)) LIKE %s
+    """
+    params = [patron]
+
+    if id_materia is not None:
+        sql += " AND e.id_materia = %s"
+        params.append(id_materia)
+    if desde:
+        sql += " AND a.dia >= %s"
+        params.append(date.fromisoformat(desde))
+    if hasta:
+        sql += " AND a.dia <= %s"
+        params.append(date.fromisoformat(hasta))
+
+    sql += " ORDER BY a.dia ASC NULLS LAST, e.nro_lista ASC"
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, tuple(params))
+            filas = cur.fetchall()
+
+    for f in filas:
+        if f["dia"] is not None:
+            f["dia"] = str(f["dia"])
         if f["hora"] is not None:
             f["hora"] = str(f["hora"])[:8]
     return filas
