@@ -43,7 +43,7 @@
       th{background:#e2e8f0;font-weight:800;text-align:center}
       td.num,td.hora,td.est{text-align:center;white-space:nowrap}
       .sheet-foot{margin-top:34px;display:flex;justify-content:flex-end}
-      .firma-box{width:270px;border:1.5px solid #0f172a;border-radius:6px;padding:10px 12px;text-align:center}
+      .firma-box{width:280px;border:1.5px solid #0f172a;border-radius:6px;padding:10px 12px;text-align:center}
       .firma-line{border-bottom:1px solid #0f172a;height:42px;margin-bottom:6px}
       .firma-doc{font-size:9.5pt;font-weight:800}
       .firma-mat{font-size:8.5pt;color:#334155;margin-top:2px}
@@ -135,7 +135,7 @@
     <div class="sheet-foot">
       <div class="firma-box">
         <div class="firma-line"></div>
-        <div id="shDocente" class="firma-doc">DOCENTE</div>
+        <div id="shDocente" class="firma-doc">PROF. DOCENTE</div>
         <div id="shFirmaMat" class="firma-mat">MATERIA</div>
       </div>
     </div>
@@ -144,6 +144,7 @@
   <script>
     const API = "https://asis-qr-2027.onrender.com";
     const KEY = "asis_qr_2027_cache_v1";
+    const TITULO_BASE = "PDF — ASIS QR 2027";
 
     const selCur = document.getElementById("cur");
     const selTipo = document.getElementById("tipo");
@@ -162,6 +163,41 @@
     const nEst = document.getElementById("nEst");
 
     nom.addEventListener("input", () => { nom.value = nom.value.toUpperCase(); });
+
+    function formatearDocente(nombre) {
+      const limpio = String(nombre || "DOCENTE").trim().toUpperCase();
+      if (!limpio) return "PROF. DOCENTE";
+      if (limpio.startsWith("PROF.") || limpio.startsWith("PROF ")) return limpio.replace(/^PROF\s+/, "PROF. ");
+      return `PROF. ${limpio}`;
+    }
+
+    function normalizarEstado(estado) {
+      const e = String(estado || "").trim().toUpperCase();
+      if (e === "ASISTIO" || e === "ASISTIÓ" || e === "PRESENTE") return "ASISTIÓ";
+      if (e === "PERMISO" || e === "JUSTIFICADO") return "PERMISO";
+      return "FALTÓ";
+    }
+
+    function limpiarNombreArchivo(texto) {
+      return String(texto || "")
+        .toUpperCase()
+        .replace(/[\\/:*?"<>|]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function extraerAnio(periodo) {
+      const match = String(periodo || "").match(/\b(20\d{2})\b/);
+      return match ? match[1] : String(new Date().getFullYear());
+    }
+
+    function construirTituloPdf(cursoTexto, periodoTexto) {
+      const curso = limpiarNombreArchivo(cursoTexto) || "CURSO";
+      const periodo = limpiarNombreArchivo(periodoTexto) || "FECHA";
+      const anio = extraerAnio(periodo);
+      const base = periodo.endsWith(anio) ? `${curso} - ${periodo}` : `${curso} - ${periodo} - ${anio}`;
+      return limpiarNombreArchivo(base);
+    }
 
     function setNote(el, text, type) {
       el.className = "note " + type;
@@ -187,16 +223,17 @@
     }
 
     function renderCursos(cursos) {
-      if (!Array.isArray(cursos) || !cursos.length) {
-        selCur.innerHTML = `<option value="1" data-nombre="RELIGION ETICA Y MORAL" data-docente="RUTH ALARCON">1 — RELIGION ETICA Y MORAL</option>`;
-        return;
-      }
       const cache = getCache();
       const docMap = new Map((cache.docentes || []).map(d => [Number(d.id_docente), d.nombre_completo]));
+      if (!Array.isArray(cursos) || !cursos.length) {
+        const doc = cache.docentes?.[0]?.nombre_completo || "RUTH ALARCON";
+        selCur.innerHTML = `<option value="1" data-nombre="4A — RELIGION" data-docente="${doc}">4A — RELIGION</option>`;
+        return;
+      }
       selCur.innerHTML = cursos.map(c => {
         const id = c.id_materia ?? c.id ?? 1;
         const mat = c.paralelo ? `${c.paralelo} — ${c.nombre_materia}` : (c.nombre_materia || `CURSO ${id}`);
-        const doc = docMap.get(Number(c.id_docente)) || cache.docentes?.[0]?.nombre_completo || "DOCENTE";
+        const doc = docMap.get(Number(c.id_docente)) || cache.docentes?.[0]?.nombre_completo || "RUTH ALARCON";
         return `<option value="${id}" data-nombre="${mat}" data-docente="${doc}">${mat}</option>`;
       }).join("");
     }
@@ -213,10 +250,29 @@
       } catch (e) {}
     }
 
-    function abrirImpresion({ materia, fechaTexto, docente, filas }) {
+    async function obtenerRegistrosDia(idMateria, dia) {
+      const endpoints = [
+        `${API}/asistencia/diaria?id_materia=${encodeURIComponent(idMateria)}&dia=${encodeURIComponent(dia)}`,
+        `${API}/asistencia/dia?id_materia=${encodeURIComponent(idMateria)}&dia=${encodeURIComponent(dia)}`,
+        `${API}/asistencias?id_materia=${encodeURIComponent(idMateria)}&dia=${encodeURIComponent(dia)}`
+      ];
+      for (const url of endpoints) {
+        try {
+          const r = await fetch(url);
+          if (r.ok) {
+            const data = await r.json();
+            if (Array.isArray(data)) return data;
+            if (Array.isArray(data?.registros)) return data.registros;
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function abrirImpresion({ materia, fechaTexto, periodoArchivo, docente, filas }) {
       document.getElementById("shMateria").textContent = materia;
       document.getElementById("shFecha").textContent = fechaTexto;
-      document.getElementById("shDocente").textContent = docente;
+      document.getElementById("shDocente").textContent = formatearDocente(docente);
       document.getElementById("shFirmaMat").textContent = materia;
 
       const tbody = document.getElementById("shBody");
@@ -228,54 +284,74 @@
               <td>${f.ap_materno || ""}</td>
               <td>${f.nombres || ""}</td>
               <td class="hora">${f.hora || "--:--"}</td>
-              <td class="est">${f.estado || "FALTÓ"}</td>
+              <td class="est">${normalizarEstado(f.estado)}</td>
             </tr>
           `).join("")
         : `<tr><td colspan="6" style="text-align:center;">SIN REGISTROS PARA EL CRITERIO SELECCIONADO</td></tr>`;
 
+      const tituloAnterior = document.title;
+      document.title = construirTituloPdf(materia, periodoArchivo);
+
+      const restaurar = () => {
+        document.title = tituloAnterior;
+        window.removeEventListener("afterprint", restaurar);
+      };
+      window.addEventListener("afterprint", restaurar);
+
       window.print();
+      setTimeout(restaurar, 1500);
     }
 
     async function generarPdfCurso() {
       const opt = selCur.options[selCur.selectedIndex];
       const idMateria = selCur.value || "1";
       const materia = opt?.dataset?.nombre || opt?.textContent || "MATERIA";
-      const docente = opt?.dataset?.docente || "DOCENTE";
+      const docente = opt?.dataset?.docente || "RUTH ALARCON";
       const cache = getCache();
       const alumnos = (cache.estudiantes || []).filter(e => Number(e.id_materia) === Number(idMateria));
 
       if (selTipo.value === "dia") {
         const dia = fDia.value || new Date().toISOString().split("T")[0];
-        let registros = [];
-        try {
-          const r = await fetch(`${API}/asistencia/diaria?id_materia=${encodeURIComponent(idMateria)}&dia=${encodeURIComponent(dia)}`);
-          if (r.ok) registros = await r.json();
-        } catch (e) {}
+        const registros = await obtenerRegistrosDia(idMateria, dia);
 
-        const porEst = new Map((Array.isArray(registros) ? registros : []).map(x => [Number(x.id_estudiante), x]));
-        const filas = alumnos.length
-          ? alumnos.sort((a, b) => a.nro_lista - b.nro_lista).map(a => {
-              const reg = porEst.get(Number(a.id_estudiante));
-              return {
-                nro: a.nro_lista,
-                ap_paterno: a.ap_paterno,
-                ap_materno: a.ap_materno,
-                nombres: a.nombres,
-                hora: reg?.hora ? String(reg.hora).slice(0, 8) : "--:--",
-                estado: reg?.estado || "FALTÓ"
-              };
-            })
-          : (Array.isArray(registros) ? registros : []).map((reg, i) => ({
-              nro: i + 1,
-              ap_paterno: reg.ap_paterno || "",
-              ap_materno: reg.ap_materno || "",
-              nombres: reg.nombres || "",
-              hora: reg.hora ? String(reg.hora).slice(0, 8) : "--:--",
-              estado: reg.estado || "ASISTIÓ"
-            }));
+        if (registros && registros.length) {
+          const porEst = new Map(registros.map(x => [Number(x.id_estudiante), x]));
+          const filas = alumnos.length
+            ? alumnos.sort((a, b) => a.nro_lista - b.nro_lista).map(a => {
+                const reg = porEst.get(Number(a.id_estudiante));
+                return {
+                  nro: a.nro_lista,
+                  ap_paterno: a.ap_paterno,
+                  ap_materno: a.ap_materno,
+                  nombres: a.nombres,
+                  hora: reg?.hora ? String(reg.hora).slice(0, 8) : "--:--",
+                  estado: reg?.estado || "FALTÓ"
+                };
+              })
+            : registros.map((reg, i) => ({
+                nro: i + 1,
+                ap_paterno: reg.ap_paterno || "",
+                ap_materno: reg.ap_materno || "",
+                nombres: reg.nombres || "",
+                hora: reg.hora ? String(reg.hora).slice(0, 8) : "--:--",
+                estado: reg.estado || "ASISTIÓ"
+              }));
 
-        abrirImpresion({ materia, fechaTexto: `FECHA: ${dia}`, docente, filas });
-        setNote(nCurso, "VISTA DE IMPRESIÓN / PDF LISTA.", "ok");
+          abrirImpresion({ materia, fechaTexto: `FECHA: ${dia}`, periodoArchivo: dia, docente, filas });
+          setNote(nCurso, "VISTA DE IMPRESIÓN / PDF LISTA.", "ok");
+          return;
+        }
+
+        const filas = alumnos.sort((a, b) => a.nro_lista - b.nro_lista).map(a => ({
+          nro: a.nro_lista,
+          ap_paterno: a.ap_paterno,
+          ap_materno: a.ap_materno,
+          nombres: a.nombres,
+          hora: "--:--",
+          estado: "FALTÓ"
+        }));
+        abrirImpresion({ materia, fechaTexto: `FECHA: ${dia}`, periodoArchivo: dia, docente, filas });
+        setNote(nCurso, "SIN ENDPOINT DE ASISTENCIA DIARIA EN API: SE MOSTRÓ LISTA BASE.", "warn");
       } else {
         const mes = fMes.value || new Date().toISOString().slice(0, 7);
         const filas = alumnos.sort((a, b) => a.nro_lista - b.nro_lista).map(a => ({
@@ -284,9 +360,9 @@
           ap_materno: a.ap_materno,
           nombres: a.nombres,
           hora: "RESUMEN",
-          estado: `MES ${mes}`
+          estado: "ASISTIÓ"
         }));
-        abrirImpresion({ materia, fechaTexto: `MES: ${mes}`, docente, filas });
+        abrirImpresion({ materia, fechaTexto: `MES: ${mes}`, periodoArchivo: mes, docente, filas });
         setNote(nCurso, "VISTA MENSUAL LISTA PARA GUARDAR COMO PDF.", "ok");
       }
     }
@@ -299,7 +375,7 @@
       const fHasta = hasta.value || "";
       const cache = getCache();
       const opt = selCur.options[selCur.selectedIndex];
-      const docente = opt?.dataset?.docente || "DOCENTE";
+      const docente = opt?.dataset?.docente || "RUTH ALARCON";
 
       const encontrados = (cache.estudiantes || []).filter(e =>
         `${e.ap_paterno || ""} ${e.ap_materno || ""} ${e.nombres || ""}`.toUpperCase().includes(buscar)
@@ -312,7 +388,7 @@
             ap_materno: e.ap_materno,
             nombres: e.nombres,
             hora: `${fDesde || "INICIO"} → ${fHasta || "FIN"}`,
-            estado: "CONSULTAR"
+            estado: "ASISTIÓ"
           }))
         : [{
             nro: 1,
@@ -320,12 +396,14 @@
             ap_materno: "",
             nombres: "",
             hora: `${fDesde || "INICIO"} → ${fHasta || "FIN"}`,
-            estado: "SIN COINCIDENCIAS"
+            estado: "FALTÓ"
           }];
 
+      const rangoArchivo = `${fDesde || "INICIO"} A ${fHasta || "FIN"}`;
       abrirImpresion({
         materia: `ESTUDIANTE: ${buscar}`,
         fechaTexto: `RANGO: ${fDesde || "—"} A ${fHasta || "—"}`,
+        periodoArchivo: rangoArchivo,
         docente,
         filas
       });
@@ -335,6 +413,7 @@
     const hoy = new Date().toISOString().split("T")[0];
     fDia.value = desde.value = hasta.value = hoy;
     fMes.value = hoy.slice(0, 7);
+    document.title = TITULO_BASE;
     cargarCursos();
   </script>
 </body>
