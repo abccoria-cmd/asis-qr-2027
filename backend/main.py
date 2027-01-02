@@ -68,6 +68,26 @@ def crear_docente(data: dict):
     return docente
 
 
+@app.delete("/docentes/{id_docente}")
+def eliminar_docente(id_docente: int):
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE docente
+                SET activo = FALSE
+                WHERE id_docente = %s AND activo = TRUE
+                RETURNING id_docente, activo
+                """,
+                (id_docente,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="DOCENTE NO ENCONTRADO")
+        conn.commit()
+    return {"eliminado": True, "id_docente": row["id_docente"]}
+
+
 @app.get("/materias")
 def listar_materias():
     with get_conn() as conn:
