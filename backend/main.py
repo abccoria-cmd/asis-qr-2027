@@ -67,6 +67,21 @@ def crear_docente(data: dict):
     return docente
 
 
+@app.get("/materias")
+def listar_materias():
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id_materia, nombre_materia, id_docente, hora_cierre, activo
+                FROM materia
+                WHERE activo = TRUE
+                ORDER BY id_materia ASC
+                """
+            )
+            return cur.fetchall()
+
+
 @app.post("/materias")
 def crear_materia(data: dict):
     nombre = to_upper(data.get("nombre_materia"))
@@ -178,6 +193,37 @@ def escanear_qr(data: dict):
             registro = cur.fetchone()
         conn.commit()
     return {"estudiante": est, "asistencia": registro}
+
+
+@app.get("/asistencia/diaria")
+def asistencia_diaria(id_materia: int = Query(...), dia: Optional[str] = Query(None)):
+    try:
+        dia_obj = date.fromisoformat(dia) if dia else date.today()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="FORMATO DE FECHA INVALIDO")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT e.id_estudiante, e.nro_lista, e.ap_paterno, e.ap_materno, e.nombres,
+                       COALESCE(a.estado, 'FALTA') AS estado, a.hora
+                FROM estudiante e
+                LEFT JOIN asistencia a
+                  ON a.id_estudiante = e.id_estudiante
+                 AND a.id_materia = e.id_materia
+                 AND a.dia = %s
+                WHERE e.id_materia = %s AND e.activo = TRUE
+                ORDER BY e.nro_lista ASC
+                """,
+                (dia_obj, id_materia),
+            )
+            filas = cur.fetchall()
+
+    for f in filas:
+        if f["hora"] is not None:
+            f["hora"] = str(f["hora"])[:8]
+    return filas
 
 
 @app.post("/asistencia/corregir")
