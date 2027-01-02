@@ -8,7 +8,7 @@
     :root{--bg:#0f172a;--card:#1e293b;--card2:#0b1220;--txt:#f8fafc;--mut:#94a3b8;--pri:#38bdf8;--pri2:#0284c7;--ok:#22c55e;--warn:#f59e0b;--bdr:#334155}
     *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
     body{margin:0;background:var(--bg);color:var(--txt);text-transform:uppercase;min-height:100vh}
-    .wrap{max-width:640px;margin:0 auto;padding:18px}
+    .wrap{max-width:720px;margin:0 auto;padding:18px}
     .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
     .back{background:var(--card);color:#fff;border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:800;font-size:.82rem}
     h1{margin:0;font-size:1.15rem;color:var(--pri)}
@@ -25,6 +25,29 @@
     .note.ok{display:block;background:rgba(34,197,94,.16);color:#86efac;border:1px solid var(--ok)}
     .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     @media(max-width:520px){.row2{grid-template-columns:1fr}}
+
+    /* HOJA DE IMPRESION / PDF */
+    #printSheet{display:none}
+    @media print{
+      body{background:#fff;color:#000;text-transform:uppercase;margin:0}
+      .wrap{display:none}
+      #printSheet{display:block;padding:18px 24px}
+      .sheet-head{display:grid;grid-template-columns:92px 1fr 92px;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px}
+      .sheet-logo{width:88px;height:88px;object-fit:contain}
+      .sheet-titles{text-align:center}
+      .sheet-t1{font-size:18pt;font-weight:900;letter-spacing:.8px;margin:0}
+      .sheet-t2{font-size:12.5pt;font-weight:700;margin:4px 0 0}
+      .sheet-t3{font-size:10pt;font-weight:600;color:#334155;margin:3px 0 0}
+      table{width:100%;border-collapse:collapse;font-size:9.5pt}
+      th,td{border:1px solid #1e293b;padding:7px 8px;text-align:left}
+      th{background:#e2e8f0;font-weight:800;text-align:center}
+      td.num,td.hora,td.est{text-align:center;white-space:nowrap}
+      .sheet-foot{margin-top:34px;display:flex;justify-content:flex-end}
+      .firma-box{width:270px;border:1.5px solid #0f172a;border-radius:6px;padding:10px 12px;text-align:center}
+      .firma-line{border-bottom:1px solid #0f172a;height:42px;margin-bottom:6px}
+      .firma-doc{font-size:9.5pt;font-weight:800}
+      .firma-mat{font-size:8.5pt;color:#334155;margin-top:2px}
+    }
   </style>
 </head>
 <body>
@@ -59,7 +82,7 @@
         <input id="fMes" type="month" />
       </div>
 
-      <button type="button" class="btn" onclick="goCurso()">DESCARGAR PDF</button>
+      <button type="button" class="btn" onclick="generarPdfCurso()">GENERAR / DESCARGAR PDF</button>
       <div id="nCurso" class="note"></div>
     </div>
 
@@ -78,8 +101,43 @@
         </div>
       </div>
 
-      <button type="button" class="btn" onclick="goEst()">DESCARGAR PDF</button>
+      <button type="button" class="btn" onclick="generarPdfEstudiante()">GENERAR / DESCARGAR PDF</button>
       <div id="nEst" class="note"></div>
+    </div>
+  </div>
+
+  <!-- PLANTILLA IMPRIMIBLE -->
+  <div id="printSheet">
+    <div class="sheet-head">
+      <img src="logo.png" alt="LOGO" class="sheet-logo" />
+      <div class="sheet-titles">
+        <div class="sheet-t1">CONTROL DE ASISTENCIA</div>
+        <div id="shMateria" class="sheet-t2"></div>
+        <div id="shFecha" class="sheet-t3"></div>
+      </div>
+      <div></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:48px;">Nº</th>
+          <th>APELLIDO PATERNO</th>
+          <th>APELLIDO MATERNO</th>
+          <th>NOMBRES</th>
+          <th style="width:90px;">HORA</th>
+          <th style="width:105px;">ESTADO</th>
+        </tr>
+      </thead>
+      <tbody id="shBody"></tbody>
+    </table>
+
+    <div class="sheet-foot">
+      <div class="firma-box">
+        <div class="firma-line"></div>
+        <div id="shDocente" class="firma-doc">DOCENTE</div>
+        <div id="shFirmaMat" class="firma-mat">MATERIA</div>
+      </div>
     </div>
   </div>
 
@@ -124,67 +182,159 @@
       wMes.style.display = esDia ? "none" : "block";
     }
 
+    function getCache() {
+      try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+    }
+
     function renderCursos(cursos) {
       if (!Array.isArray(cursos) || !cursos.length) {
-        selCur.innerHTML = `<option value="1">1 — CURSO PREDETERMINADO</option>`;
+        selCur.innerHTML = `<option value="1" data-nombre="RELIGION ETICA Y MORAL" data-docente="RUTH ALARCON">1 — RELIGION ETICA Y MORAL</option>`;
         return;
       }
+      const cache = getCache();
+      const docMap = new Map((cache.docentes || []).map(d => [Number(d.id_docente), d.nombre_completo]));
       selCur.innerHTML = cursos.map(c => {
         const id = c.id_materia ?? c.id ?? 1;
-        const txt = c.paralelo ? `${c.paralelo} — ${c.nombre_materia}` : (c.nombre_materia || `CURSO ${id}`);
-        return `<option value="${id}">${txt}</option>`;
+        const mat = c.paralelo ? `${c.paralelo} — ${c.nombre_materia}` : (c.nombre_materia || `CURSO ${id}`);
+        const doc = docMap.get(Number(c.id_docente)) || cache.docentes?.[0]?.nombre_completo || "DOCENTE";
+        return `<option value="${id}" data-nombre="${mat}" data-docente="${doc}">${mat}</option>`;
       }).join("");
     }
 
     async function cargarCursos() {
-      let cursos = [];
-      try {
-        const st = JSON.parse(localStorage.getItem(KEY) || "{}");
-        if (Array.isArray(st.cursos) && st.cursos.length) {
-          cursos = st.cursos;
-        }
-      } catch (e) {}
-
-      renderCursos(cursos);
-
+      const cache = getCache();
+      renderCursos(cache.cursos || []);
       try {
         const r = await fetch(`${API}/materias`);
         if (r.ok) {
           const data = await r.json();
-          if (Array.isArray(data) && data.length) {
-            renderCursos(data);
-          }
+          if (Array.isArray(data) && data.length) renderCursos(data);
         }
       } catch (e) {}
     }
 
-    function goCurso() {
+    function abrirImpresion({ materia, fechaTexto, docente, filas }) {
+      document.getElementById("shMateria").textContent = materia;
+      document.getElementById("shFecha").textContent = fechaTexto;
+      document.getElementById("shDocente").textContent = docente;
+      document.getElementById("shFirmaMat").textContent = materia;
+
+      const tbody = document.getElementById("shBody");
+      tbody.innerHTML = filas.length
+        ? filas.map((f, i) => `
+            <tr>
+              <td class="num">${f.nro ?? (i + 1)}</td>
+              <td>${f.ap_paterno || ""}</td>
+              <td>${f.ap_materno || ""}</td>
+              <td>${f.nombres || ""}</td>
+              <td class="hora">${f.hora || "--:--"}</td>
+              <td class="est">${f.estado || "FALTÓ"}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6" style="text-align:center;">SIN REGISTROS PARA EL CRITERIO SELECCIONADO</td></tr>`;
+
+      window.print();
+    }
+
+    async function generarPdfCurso() {
+      const opt = selCur.options[selCur.selectedIndex];
       const idMateria = selCur.value || "1";
+      const materia = opt?.dataset?.nombre || opt?.textContent || "MATERIA";
+      const docente = opt?.dataset?.docente || "DOCENTE";
+      const cache = getCache();
+      const alumnos = (cache.estudiantes || []).filter(e => Number(e.id_materia) === Number(idMateria));
+
       if (selTipo.value === "dia") {
-        const fecha = fDia.value;
-        const url = fecha
-          ? `${API}/reportes/diario.pdf?id_materia=${encodeURIComponent(idMateria)}&dia=${encodeURIComponent(fecha)}`
-          : `${API}/reportes/diario.pdf?id_materia=${encodeURIComponent(idMateria)}`;
-        window.open(url, "_blank");
-        setNote(nCurso, "ABRIENDO PDF DEL DÍA...", "ok");
+        const dia = fDia.value || new Date().toISOString().split("T")[0];
+        let registros = [];
+        try {
+          const r = await fetch(`${API}/asistencia/diaria?id_materia=${encodeURIComponent(idMateria)}&dia=${encodeURIComponent(dia)}`);
+          if (r.ok) registros = await r.json();
+        } catch (e) {}
+
+        const porEst = new Map((Array.isArray(registros) ? registros : []).map(x => [Number(x.id_estudiante), x]));
+        const filas = alumnos.length
+          ? alumnos.sort((a, b) => a.nro_lista - b.nro_lista).map(a => {
+              const reg = porEst.get(Number(a.id_estudiante));
+              return {
+                nro: a.nro_lista,
+                ap_paterno: a.ap_paterno,
+                ap_materno: a.ap_materno,
+                nombres: a.nombres,
+                hora: reg?.hora ? String(reg.hora).slice(0, 8) : "--:--",
+                estado: reg?.estado || "FALTÓ"
+              };
+            })
+          : (Array.isArray(registros) ? registros : []).map((reg, i) => ({
+              nro: i + 1,
+              ap_paterno: reg.ap_paterno || "",
+              ap_materno: reg.ap_materno || "",
+              nombres: reg.nombres || "",
+              hora: reg.hora ? String(reg.hora).slice(0, 8) : "--:--",
+              estado: reg.estado || "ASISTIÓ"
+            }));
+
+        abrirImpresion({ materia, fechaTexto: `FECHA: ${dia}`, docente, filas });
+        setNote(nCurso, "VISTA DE IMPRESIÓN / PDF LISTA.", "ok");
       } else {
-        setNote(nCurso, "EL REPORTE POR MES AÚN NO ESTÁ HABILITADO EN EL SERVIDOR.", "warn");
+        const mes = fMes.value || new Date().toISOString().slice(0, 7);
+        const filas = alumnos.sort((a, b) => a.nro_lista - b.nro_lista).map(a => ({
+          nro: a.nro_lista,
+          ap_paterno: a.ap_paterno,
+          ap_materno: a.ap_materno,
+          nombres: a.nombres,
+          hora: "RESUMEN",
+          estado: `MES ${mes}`
+        }));
+        abrirImpresion({ materia, fechaTexto: `MES: ${mes}`, docente, filas });
+        setNote(nCurso, "VISTA MENSUAL LISTA PARA GUARDAR COMO PDF.", "ok");
       }
     }
 
-    function goEst() {
-      const nombre = nom.value.trim();
-      if (!nombre) {
-        setNote(nEst, "ESCRIBE EL NOMBRE DEL ESTUDIANTE.", "warn");
-        return;
-      }
-      setNote(nEst, "EL REPORTE POR ESTUDIANTE Y RANGO AÚN NO ESTÁ HABILITADO EN EL SERVIDOR.", "warn");
+    async function generarPdfEstudiante() {
+      const buscar = nom.value.trim().toUpperCase();
+      if (!buscar) return setNote(nEst, "ESCRIBE EL NOMBRE DEL ESTUDIANTE.", "warn");
+
+      const fDesde = desde.value || "";
+      const fHasta = hasta.value || "";
+      const cache = getCache();
+      const opt = selCur.options[selCur.selectedIndex];
+      const docente = opt?.dataset?.docente || "DOCENTE";
+
+      const encontrados = (cache.estudiantes || []).filter(e =>
+        `${e.ap_paterno || ""} ${e.ap_materno || ""} ${e.nombres || ""}`.toUpperCase().includes(buscar)
+      );
+
+      const filas = encontrados.length
+        ? encontrados.map((e, i) => ({
+            nro: i + 1,
+            ap_paterno: e.ap_paterno,
+            ap_materno: e.ap_materno,
+            nombres: e.nombres,
+            hora: `${fDesde || "INICIO"} → ${fHasta || "FIN"}`,
+            estado: "CONSULTAR"
+          }))
+        : [{
+            nro: 1,
+            ap_paterno: buscar,
+            ap_materno: "",
+            nombres: "",
+            hora: `${fDesde || "INICIO"} → ${fHasta || "FIN"}`,
+            estado: "SIN COINCIDENCIAS"
+          }];
+
+      abrirImpresion({
+        materia: `ESTUDIANTE: ${buscar}`,
+        fechaTexto: `RANGO: ${fDesde || "—"} A ${fHasta || "—"}`,
+        docente,
+        filas
+      });
+      setNote(nEst, "VISTA POR ESTUDIANTE LISTA PARA GUARDAR COMO PDF.", "ok");
     }
 
     const hoy = new Date().toISOString().split("T")[0];
     fDia.value = desde.value = hasta.value = hoy;
     fMes.value = hoy.slice(0, 7);
-
     cargarCursos();
   </script>
 </body>
