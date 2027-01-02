@@ -17,9 +17,12 @@
     .cam{width:100%;padding:28px;border:0;border-radius:18px;background:var(--ok);color:#052e16;font-size:1.4rem;font-weight:900;cursor:pointer}
     .cam.stop{background:var(--err);color:#fff}
     #reader{margin-top:14px;border-radius:14px;overflow:hidden}
-    .msg{margin-top:14px;padding:14px;border-radius:12px;text-align:center;font-weight:800;display:none}
+    .msg{margin-top:14px;padding:18px 14px;border-radius:14px;text-align:center;font-weight:900;display:none}
     .ok{display:block;background:rgba(34,197,94,.18);color:#86efac;border:1px solid var(--ok)}
     .err{display:block;background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid var(--err)}
+    .msg-nombre{display:block;font-size:2.4rem;line-height:1.1;letter-spacing:.6px;color:#ffffff}
+    .msg-estado{display:block;margin-top:8px;font-size:1.15rem;letter-spacing:1.2px;color:#86efac}
+    .err .msg-estado{color:#fca5a5}
   </style>
 </head>
 <body>
@@ -34,7 +37,10 @@
   <script>
     const API="https://asis-qr-2027.onrender.com";
     let qr=null, on=false, last="", t0=0;
-    const show=(t,ok)=>{msg.className="msg "+(ok?"ok":"err");msg.textContent=t;};
+    const show=(nombre,estado,ok)=>{
+      msg.className="msg "+(ok?"ok":"err");
+      msg.innerHTML=`<span class="msg-nombre">${nombre}</span><span class="msg-estado">${estado}</span>`;
+    };
     async function toggle(){
       if(on){await qr.stop();on=false;btn.classList.remove("stop");btn.textContent="📷 CÁMARA";return;}
       qr=qr||new Html5Qrcode("reader");
@@ -42,8 +48,8 @@
         const now=Date.now(); if(txt===last&&now-t0<3500) return; last=txt; t0=now;
         const r=await fetch(`${API}/asistencia/escanear`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codigo_qr:txt.trim().toUpperCase()})});
         const d=await r.json();
-        if(!r.ok) return show(d.detail||"QR NO VÁLIDO",false);
-        show(`✔ ${d.estudiante.ap_paterno} ${d.estudiante.nombres} — ${d.asistencia.estado}`,true);
+        if(!r.ok) return show("QR NO VÁLIDO",d.detail||"INTENTA DE NUEVO",false);
+        show(`${d.estudiante.ap_paterno} ${d.estudiante.nombres}`,`✔ ${d.asistencia.estado}`,true);
       });
       on=true; btn.classList.add("stop"); btn.textContent="⏹ DETENER CÁMARA";
     }
