@@ -24,7 +24,9 @@
     .msg{margin-top:10px;padding:10px;border-radius:10px;font-size:.82rem;font-weight:700;display:none;text-align:center}
     .ok{display:block;background:rgba(34,197,94,.16);color:#86efac;border:1px solid var(--ok)}
     .err{display:block;background:rgba(239,68,68,.16);color:#fca5a5;border:1px solid var(--err)}
-    .item{display:flex;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--bdr);margin-top:8px;font-size:.84rem}
+    .item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--bdr);margin-top:8px;font-size:.84rem}
+    .btn-del{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid var(--err);border-radius:8px;padding:6px 10px;font-weight:800;font-size:.75rem;cursor:pointer;white-space:nowrap}
+    .btn-del:hover{background:var(--err);color:#fff}
     @media(max-width:560px){.row2{grid-template-columns:1fr}}
   </style>
 </head>
@@ -55,7 +57,7 @@
           <div><label>CURSO / PARALELO</label><input id="curPar" placeholder="EJ. 4A, 4B, 6A" /></div>
           <div><label>MATERIA</label><input id="curMat" placeholder="EJ. RELIGION" /></div>
         </div>
-        <label>HORA CIERRE</label><input id="curHora" value="14:00:00" />
+        <input id="curHora" type="hidden" value="14:00:00" />
         <button class="btn" onclick="saveCur()">GUARDAR CURSO</button>
         <div id="mCur" class="msg"></div>
       </div>
@@ -114,7 +116,18 @@
     function paintEst(){
       const id=Number(estCur.value);
       const rows=st.estudiantes.filter(e=>Number(e.id_materia)===id).sort((a,b)=>a.nro_lista-b.nro_lista);
-      listEst.innerHTML=rows.length?rows.map(e=>`<div class="item"><span>${e.nro_lista}. ${e.ap_paterno} ${e.ap_materno||""} ${e.nombres}</span></div>`).join(""):"<small style='color:var(--mut)'>SIN ALUMNOS EN ESTE CURSO.</small>";
+      listEst.innerHTML=rows.length?rows.map(e=>`<div class="item"><span>${e.nro_lista}. ${e.ap_paterno} ${e.ap_materno||""} ${e.nombres}</span><button class="btn-del" onclick="delEst(${e.id_estudiante})">ELIMINAR</button></div>`).join(""):"<small style='color:var(--mut)'>SIN ALUMNOS EN ESTE CURSO.</small>";
+    }
+
+    async function delEst(id_estudiante){
+      const est=st.estudiantes.find(e=>Number(e.id_estudiante)===Number(id_estudiante));
+      const nombre=est?`${est.ap_paterno} ${est.nombres}`:"ESTE ESTUDIANTE";
+      if(!confirm(`¿ELIMINAR A ${nombre}?`)) return;
+      const r=await fetch(`${API}/estudiantes/${id_estudiante}`,{method:"DELETE"});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok && r.status!==404) return msg("mEst",d.detail||"NO SE PUDO ELIMINAR",false);
+      st.estudiantes=st.estudiantes.filter(e=>Number(e.id_estudiante)!==Number(id_estudiante));
+      save(); paintEst(); msg("mEst","ESTUDIANTE ELIMINADO",true);
     }
 
     async function saveDoc(){
