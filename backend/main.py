@@ -126,6 +126,26 @@ def crear_materia(data: dict):
     return materia
 
 
+@app.delete("/materias/{id_materia}")
+def eliminar_materia(id_materia: int):
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE materia
+                SET activo = FALSE
+                WHERE id_materia = %s AND activo = TRUE
+                RETURNING id_materia, activo
+                """,
+                (id_materia,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="MATERIA NO ENCONTRADA")
+        conn.commit()
+    return {"eliminado": True, "id_materia": row["id_materia"]}
+
+
 @app.post("/estudiantes")
 def crear_estudiante(data: dict):
     id_materia = data.get("id_materia")
