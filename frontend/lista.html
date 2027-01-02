@@ -48,6 +48,7 @@
         <label>PIN</label><input id="docPin" placeholder="EJ. 2027" />
         <button class="btn" onclick="saveDoc()">GUARDAR DOCENTE</button>
         <div id="mDoc" class="msg"></div>
+        <div id="listDoc"></div>
       </div>
 
       <div class="card">
@@ -57,7 +58,7 @@
           <div><label>CURSO / PARALELO</label><input id="curPar" placeholder="EJ. 4A, 4B, 6A" /></div>
           <div><label>MATERIA</label><input id="curMat" placeholder="EJ. RELIGION" /></div>
         </div>
-        <input id="curHora" type="hidden" value="14:00:00" />
+        <label>HORA CIERRE</label><input id="curHora" type="time" step="1" value="14:00:00" />
         <button class="btn" onclick="saveCur()">GUARDAR CURSO</button>
         <div id="mCur" class="msg"></div>
       </div>
@@ -97,6 +98,14 @@
     const msg=(id,t,ok)=>{const el=document.getElementById(id);el.className="msg "+(ok?"ok":"err");el.textContent=t;};
     document.querySelectorAll('input[type="text"]').forEach(i=>i.addEventListener('input',()=>i.value=i.value.toUpperCase()));
 
+    function normHora(v){
+      const s=(v||"").trim();
+      if(!s) return "14:00:00";
+      if(/^\d{2}:\d{2}$/.test(s)) return `${s}:00`;
+      if(/^\d{2}:\d{2}:\d{2}$/.test(s)) return s;
+      return "14:00:00";
+    }
+
     function tab(w){
       t1.classList.toggle("on",w==="cursos"); t2.classList.toggle("on",w==="est");
       document.getElementById("v-cursos").style.display=w==="cursos"?"block":"none";
@@ -107,6 +116,9 @@
 
     function paint(){
       curDoc.innerHTML=st.docentes.map(d=>`<option value="${d.id_docente}">${d.nombre_completo}</option>`).join("");
+      listDoc.innerHTML=st.docentes.length
+        ? st.docentes.map(d=>`<div class="item"><span>${d.nombre_completo}</span><button class="btn-del" onclick="delDoc(${d.id_docente})">ELIMINAR</button></div>`).join("")
+        : "<small style='color:var(--mut)'>SIN DOCENTES REGISTRADOS.</small>";
       const prev=estCur.value;
       estCur.innerHTML=st.cursos.map(c=>`<option value="${c.id_materia}">${labelCur(c)}</option>`).join("");
       if(prev) estCur.value=prev;
@@ -117,6 +129,17 @@
       const id=Number(estCur.value);
       const rows=st.estudiantes.filter(e=>Number(e.id_materia)===id).sort((a,b)=>a.nro_lista-b.nro_lista);
       listEst.innerHTML=rows.length?rows.map(e=>`<div class="item"><span>${e.nro_lista}. ${e.ap_paterno} ${e.ap_materno||""} ${e.nombres}</span><button class="btn-del" onclick="delEst(${e.id_estudiante})">ELIMINAR</button></div>`).join(""):"<small style='color:var(--mut)'>SIN ALUMNOS EN ESTE CURSO.</small>";
+    }
+
+    async function delDoc(id_docente){
+      const doc=st.docentes.find(d=>Number(d.id_docente)===Number(id_docente));
+      const nombre=doc?doc.nombre_completo:"ESTE DOCENTE";
+      if(!confirm(`¿ELIMINAR A ${nombre}?`)) return;
+      const r=await fetch(`${API}/docentes/${id_docente}`,{method:"DELETE"});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok && r.status!==404) return msg("mDoc",d.detail||"NO SE PUDO ELIMINAR",false);
+      st.docentes=st.docentes.filter(x=>Number(x.id_docente)!==Number(id_docente));
+      save(); paint(); msg("mDoc","DOCENTE ELIMINADO",true);
     }
 
     async function delEst(id_estudiante){
@@ -140,7 +163,7 @@
     }
 
     async function saveCur(){
-      const paralelo=curPar.value.trim(), mat=curMat.value.trim(), id_docente=Number(curDoc.value), hora_cierre=curHora.value.trim()||"14:00:00";
+      const paralelo=curPar.value.trim(), mat=curMat.value.trim(), id_docente=Number(curDoc.value), hora_cierre=normHora(curHora.value);
       if(!mat) return msg("mCur","ESCRIBE LA MATERIA",false);
       const nombre_materia = paralelo ? `${paralelo} - ${mat}` : mat;
       const r=await fetch(`${API}/materias`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre_materia,id_docente,hora_cierre})});
